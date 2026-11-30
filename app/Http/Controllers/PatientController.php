@@ -5,26 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\Patient;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 
 class PatientController extends Controller
 {
-    // Memastikan hanya Admin yang dapat mengelola data pasien
-    private function authorizeAdmin(): void
-    {
-        abort_unless(
-            Auth::check() && Auth::user()->role === 'admin',
-            403,
-            'Anda tidak memiliki akses untuk mengelola data pasien.'
-        );
-    }
-
     // Menampilkan seluruh data pasien
     public function index()
     {
-        $this->authorizeAdmin();
-
         $patients = Patient::latest()->paginate(10);
 
         return view('patients.index', compact('patients'));
@@ -33,8 +20,6 @@ class PatientController extends Controller
     // Menampilkan halaman tambah pasien
     public function create()
     {
-        $this->authorizeAdmin();
-
         // Hanya akun pasien yang belum terhubung dengan data pasien mana pun
         $patientUsers = User::where('role', 'pasien')
             ->whereDoesntHave('patient')
@@ -47,8 +32,6 @@ class PatientController extends Controller
     // Menyimpan data pasien baru
     public function store(Request $request)
     {
-        $this->authorizeAdmin();
-
         $validated = $request->validate([
             'medical_record_number' => [
                 'required',
@@ -97,16 +80,12 @@ class PatientController extends Controller
     // Menampilkan detail pasien
     public function show(Patient $patient)
     {
-        $this->authorizeAdmin();
-
         return view('patients.show', compact('patient'));
     }
 
     // Menampilkan halaman edit pasien
     public function edit(Patient $patient)
     {
-        $this->authorizeAdmin();
-
         // Akun yang belum terhubung + akun yang saat ini terhubung ke pasien ini
         $patientUsers = User::where('role', 'pasien')
             ->where(function ($query) use ($patient) {
@@ -122,8 +101,6 @@ class PatientController extends Controller
     // Memperbarui data pasien
     public function update(Request $request, Patient $patient)
     {
-        $this->authorizeAdmin();
-
         $validated = $request->validate([
             'medical_record_number' => [
                 'required',
@@ -173,8 +150,6 @@ class PatientController extends Controller
     // Menghapus data pasien
     public function destroy(Patient $patient)
     {
-        $this->authorizeAdmin();
-
         $patient->delete();
 
         return redirect()

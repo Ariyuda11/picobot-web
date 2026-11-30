@@ -542,12 +542,11 @@
 
                     <select id="role" name="role" required>
                         <option value="">Pilih jenis pengguna</option>
-                        <option value="admin" {{ old('role') == 'admin' ? 'selected' : '' }}>
-                            Admin
-                        </option>
-                        <option value="pasien" {{ old('role') == 'pasien' ? 'selected' : '' }}>
-                            Pasien
-                        </option>
+                        @foreach (\App\Models\User::ROLE_LABELS as $roleValue => $roleLabel)
+                            <option value="{{ $roleValue }}" {{ old('role') == $roleValue ? 'selected' : '' }}>
+                                {{ $roleLabel }}
+                            </option>
+                        @endforeach
                     </select>
                 </div>
 

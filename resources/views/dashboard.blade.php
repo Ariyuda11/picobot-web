@@ -208,7 +208,7 @@
         /* MENU GRID */
         .menu-grid {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
             gap: 22px;
         }
 
@@ -258,6 +258,11 @@
         .purple {
             background: #f3e8ff;
             color: #9333ea;
+        }
+
+        .orange {
+            background: #fff3e6;
+            color: #d9822b;
         }
 
         .card h3 {
@@ -508,6 +513,28 @@
                 </div>
             </a>
 
+
+            @if(Auth::user()->isAdmin())
+                <!-- KELOLA PENGGUNA -->
+                <a href="{{ route('users.index') }}" class="card-link">
+                    <div class="card">
+                        <div class="card-icon orange">
+                            <i class="fa-solid fa-users-gear"></i>
+                        </div>
+
+                        <h3>Kelola Pengguna</h3>
+
+                        <p>
+                            Mengatur akun pengguna, role dan hak akses,
+                            reset password, serta status aktif akun.
+                        </p>
+
+                        <div class="card-arrow">
+                            Buka Menu <i class="fa-solid fa-arrow-right"></i>
+                        </div>
+                    </div>
+                </a>
+            @endif
         </div>
     </main>
 

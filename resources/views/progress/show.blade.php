@@ -232,10 +232,8 @@
                         ({{ $totals['days_since_last'] }} hari lalu).
                     @endif
                     @if($isOwnProgress)
-                        <br><br>
-                        <a href="{{ route('my-exercise-histories.create') }}" class="btn btn-primary">
-                            + Catat Latihan
-                        </a>
+                        <br>
+                        Latihan akan dicatat oleh petugas pendamping setelah sesi terapi.
                     @endif
                 </div>
             </section>
