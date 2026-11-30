@@ -34,4 +34,9 @@ class Patient extends Model
     {
         return $this->hasMany(ExerciseHistory::class);
     }
+
+    public function followUps(): HasMany
+    {
+        return $this->hasMany(PatientFollowUp::class);
+    }
 }

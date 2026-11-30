@@ -9,18 +9,14 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
-/**
- * Kelola Pengguna (Admin): daftar akun, tambah akun, ubah role,
- * reset password, serta mengaktifkan / menonaktifkan akun.
- *
- * Hak akses halaman ini diatur di routes/web.php (middleware role:admin).
- */
 class UserController extends Controller
 {
-    // Menampilkan daftar seluruh akun pengguna
+    /**
+     * Menampilkan seluruh pengguna.
+     */
     public function index(Request $request)
     {
-        $search = trim((string) $request->input('search'));
+        $search = trim((string) $request->input('search', ''));
         $role = $request->input('role');
         $status = $request->input('status');
 
@@ -34,9 +30,18 @@ class UserController extends Controller
                         ->orWhere('email', 'like', "%{$search}%");
                 });
             })
-            ->when(in_array($role, User::roles(), true), fn ($query) => $query->where('role', $role))
-            ->when($status === 'aktif', fn ($query) => $query->where('is_active', true))
-            ->when($status === 'nonaktif', fn ($query) => $query->where('is_active', false))
+            ->when(
+                in_array($role, User::roles(), true),
+                fn ($query) => $query->where('role', $role)
+            )
+            ->when(
+                $status === 'aktif',
+                fn ($query) => $query->where('is_active', true)
+            )
+            ->when(
+                $status === 'nonaktif',
+                fn ($query) => $query->where('is_active', false)
+            )
             ->orderBy('role')
             ->orderBy('name')
             ->paginate(10)
@@ -44,22 +49,35 @@ class UserController extends Controller
 
         $stats = [
             'total' => User::count(),
-            'per_role' => User::selectRaw('role, count(*) as total')
+
+            'per_role' => User::query()
+                ->selectRaw('role, COUNT(*) as total')
                 ->groupBy('role')
                 ->pluck('total', 'role'),
+
             'inactive' => User::where('is_active', false)->count(),
         ];
 
-        return view('users.index', compact('users', 'stats', 'search', 'role', 'status'));
+        return view('users.index', compact(
+            'users',
+            'stats',
+            'search',
+            'role',
+            'status'
+        ));
     }
 
-    // Menampilkan halaman tambah akun
+    /**
+     * Form tambah pengguna.
+     */
     public function create()
     {
         return view('users.create');
     }
 
-    // Menyimpan akun baru
+    /**
+     * Menyimpan pengguna baru.
+     */
     public function store(Request $request)
     {
         $validated = $request->validate(
@@ -71,7 +89,7 @@ class UserController extends Controller
         User::create([
             'name' => $validated['name'],
             'username' => $validated['username'],
-            'email' => $validated['email'],
+            'email' => $validated['email'] ?? null,
             'password' => $validated['password'],
             'role' => $validated['role'],
             'is_active' => $request->boolean('is_active'),
@@ -79,10 +97,15 @@ class UserController extends Controller
 
         return redirect()
             ->route('users.index')
-            ->with('success', 'Akun pengguna berhasil ditambahkan.');
+            ->with(
+                'success',
+                'Akun pengguna berhasil ditambahkan.'
+            );
     }
 
-    // Menampilkan halaman edit akun
+    /**
+     * Form edit pengguna.
+     */
     public function edit(User $user)
     {
         $user->load('patient');
@@ -90,7 +113,9 @@ class UserController extends Controller
         return view('users.edit', compact('user'));
     }
 
-    // Memperbarui akun (termasuk ubah role dan reset password)
+    /**
+     * Memperbarui pengguna.
+     */
     public function update(Request $request, User $user)
     {
         $validated = $request->validate(
@@ -101,17 +126,20 @@ class UserController extends Controller
 
         $isActive = $request->boolean('is_active');
 
-        $this->guardRoleAndStatusChange($user, $validated['role'], $isActive);
+        $this->guardRoleAndStatusChange(
+            $user,
+            $validated['role'],
+            $isActive
+        );
 
         $data = [
             'name' => $validated['name'],
             'username' => $validated['username'],
-            'email' => $validated['email'],
+            'email' => $validated['email'] ?? null,
             'role' => $validated['role'],
             'is_active' => $isActive,
         ];
 
-        // Password hanya diganti jika kolom password diisi (reset password)
         if (! empty($validated['password'])) {
             $data['password'] = $validated['password'];
         }
@@ -120,126 +148,190 @@ class UserController extends Controller
 
         return redirect()
             ->route('users.index')
-            ->with('success', 'Akun pengguna berhasil diperbarui.');
+            ->with(
+                'success',
+                'Akun pengguna berhasil diperbarui.'
+            );
     }
 
-    // Mengaktifkan / menonaktifkan akun
+    /**
+     * Mengaktifkan atau menonaktifkan akun.
+     */
     public function toggleActive(User $user)
     {
         $newStatus = ! $user->is_active;
 
-        $this->guardRoleAndStatusChange($user, $user->role, $newStatus);
+        $this->guardRoleAndStatusChange(
+            $user,
+            $user->role,
+            $newStatus
+        );
 
-        $user->update(['is_active' => $newStatus]);
+        $user->update([
+            'is_active' => $newStatus,
+        ]);
 
         return redirect()
             ->back()
-            ->with('success', $newStatus
-                ? "Akun {$user->name} berhasil diaktifkan."
-                : "Akun {$user->name} berhasil dinonaktifkan.");
+            ->with(
+                'success',
+                $newStatus
+                    ? "Akun {$user->name} berhasil diaktifkan."
+                    : "Akun {$user->name} berhasil dinonaktifkan."
+            );
     }
 
     /**
-     * Aturan pengaman agar sistem tidak kehilangan akses admin
-     * dan data pasien tetap konsisten.
+     * Perlindungan pengaturan role dan status akun.
      */
-    private function guardRoleAndStatusChange(User $user, string $newRole, bool $newActive): void
-    {
+    private function guardRoleAndStatusChange(
+        User $user,
+        string $newRole,
+        bool $newActive
+    ): void {
         $isSelf = Auth::id() === $user->id;
 
-        // 1. Admin tidak boleh mengubah role atau menonaktifkan akunnya sendiri
+        // Admin tidak boleh mengubah role sendiri.
         if ($isSelf && $newRole !== $user->role) {
             throw ValidationException::withMessages([
-                'role' => 'Anda tidak dapat mengubah role akun Anda sendiri.',
+                'role' => 'Anda tidak dapat mengubah role akun sendiri.',
             ]);
         }
 
+        // Admin tidak boleh menonaktifkan akun sendiri.
         if ($isSelf && ! $newActive) {
             throw ValidationException::withMessages([
-                'is_active' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.',
+                'is_active' =>
+                    'Anda tidak dapat menonaktifkan akun sendiri.',
             ]);
         }
 
-        // 2. Minimal harus tetap ada satu admin aktif.
-        //    (Lapisan pengaman tambahan: karena aturan 1, admin yang sedang
-        //    login selalu tersisa sebagai admin aktif.)
+        // Pastikan minimal satu admin aktif.
         $losesAdminAccess = $user->isAdmin()
             && $user->is_active
-            && ($newRole !== User::ROLE_ADMIN || ! $newActive);
+            && (
+                $newRole !== User::ROLE_ADMIN
+                || ! $newActive
+            );
 
         if ($losesAdminAccess) {
-            $otherActiveAdmins = User::where('role', User::ROLE_ADMIN)
+            $otherActiveAdmins = User::query()
+                ->where('role', User::ROLE_ADMIN)
                 ->where('is_active', true)
                 ->whereKeyNot($user->id)
                 ->count();
 
             if ($otherActiveAdmins === 0) {
                 throw ValidationException::withMessages([
-                    'role' => 'Harus tetap ada minimal satu akun admin yang aktif.',
+                    'role' =>
+                        'Harus tetap tersedia minimal satu akun admin aktif.',
                 ]);
             }
         }
 
-        // 3. Akun yang terhubung ke data pasien harus tetap ber-role pasien
-        if ($newRole !== User::ROLE_PASIEN && $user->patient()->exists()) {
+        // Akun dengan data pasien tidak boleh diganti role.
+        if (
+            $newRole !== User::ROLE_PASIEN
+            && $user->patient()->exists()
+        ) {
             throw ValidationException::withMessages([
-                'role' => 'Akun ini masih terhubung dengan data pasien '
-                    .$user->patient->name
-                    .'. Lepaskan dulu melalui menu Data Pasien sebelum mengubah role.',
+                'role' =>
+                    'Akun masih terhubung dengan data pasien. '
+                    .'Hubungi pengelola data sebelum mengubah role.',
             ]);
         }
     }
 
-    // Aturan validasi; password wajib saat tambah, opsional saat edit
+    /**
+     * Aturan validasi pengguna.
+     */
     private function rules(?User $user = null): array
     {
         return [
-            'name' => ['required', 'string', 'max:255'],
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+            ],
+
             'username' => [
                 'required',
                 'string',
                 'min:3',
                 'max:50',
-                // Boleh diawali @ (seperti akun admin bawaan), lalu huruf/angka/_/-
                 'regex:/^@?[A-Za-z0-9_-]+$/',
-                Rule::unique('users', 'username')->ignore($user?->id),
+                Rule::unique('users', 'username')
+                    ->ignore($user?->id),
             ],
+
             'email' => [
-                'required',
+                'nullable',
                 'string',
                 'email',
                 'max:255',
-                Rule::unique('users', 'email')->ignore($user?->id),
+                Rule::unique('users', 'email')
+                    ->ignore($user?->id),
             ],
-            'role' => ['required', Rule::in(User::roles())],
+
+            'role' => [
+                'required',
+                Rule::in(User::roles()),
+            ],
+
             'password' => [
                 $user ? 'nullable' : 'required',
+                'string',
                 'confirmed',
                 Password::min(8),
             ],
-            'is_active' => ['nullable', 'boolean'],
+
+            'is_active' => [
+                'nullable',
+                'boolean',
+            ],
         ];
     }
 
+    /**
+     * Pesan validasi.
+     */
     private function messages(): array
     {
         return [
-            'username.regex' => 'Username hanya boleh berisi huruf, angka, _ atau -, dan boleh diawali @.',
+            'name.required' => 'Nama lengkap wajib diisi.',
+
+            'username.required' => 'Username wajib diisi.',
+            'username.min' => 'Username minimal 3 karakter.',
             'username.unique' => 'Username sudah digunakan.',
+            'username.regex' =>
+                'Username hanya boleh menggunakan huruf, angka, '
+                .'underscore, tanda hubung, dan boleh diawali @.',
+
+            'email.email' => 'Format email tidak valid.',
             'email.unique' => 'Email sudah terdaftar.',
-            'role.in' => 'Role yang dipilih tidak valid.',
-            'password.confirmed' => 'Konfirmasi password tidak sama.',
+
+            'role.required' => 'Role wajib dipilih.',
+            'role.in' => 'Jenis pengguna tidak valid.',
+
+            'password.required' => 'Password wajib diisi.',
+            'password.min' => 'Password minimal 8 karakter.',
+            'password.confirmed' =>
+                'Konfirmasi password tidak sesuai.',
         ];
     }
 
+    /**
+     * Nama field dalam pesan validasi.
+     */
     private function attributes(): array
     {
         return [
             'name' => 'nama lengkap',
             'username' => 'username',
             'email' => 'email',
-            'role' => 'role',
+            'role' => 'jenis pengguna',
             'password' => 'password',
+            'is_active' => 'status akun',
         ];
     }
 }
