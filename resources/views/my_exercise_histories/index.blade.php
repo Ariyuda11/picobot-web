@@ -70,10 +70,6 @@
                         ({{ $patient->medical_record_number }})
                     </p>
                 </div>
-
-                <a href="{{ route('my-exercise-histories.create') }}" class="btn btn-primary">
-                    + Catat Latihan
-                </a>
             </div>
 
             <form action="{{ route('my-exercise-histories.index') }}" method="GET" class="toolbar">
@@ -147,7 +143,7 @@
                                 <td colspan="7" class="empty">
                                     Belum ada riwayat latihan yang tercatat.
                                     <br>
-                                    Silakan klik tombol Catat Latihan untuk menambahkan data.
+                                    Latihan akan dicatat oleh petugas pendamping setelah sesi terapi.
                                 </td>
                             </tr>
                         @endforelse

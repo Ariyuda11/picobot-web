@@ -10,21 +10,9 @@ use Illuminate\Validation\Rule;
 
 class ExerciseHistoryController extends Controller
 {
-    // Memastikan hanya Admin yang dapat mengelola seluruh riwayat latihan
-    private function authorizeAdmin(): void
-    {
-        abort_unless(
-            Auth::check() && Auth::user()->role === 'admin',
-            403,
-            'Anda tidak memiliki akses untuk mengelola riwayat latihan.'
-        );
-    }
-
     // Menampilkan seluruh riwayat latihan rehabilitasi
     public function index(Request $request)
     {
-        $this->authorizeAdmin();
-
         $search = trim((string) $request->input('search'));
 
         $histories = ExerciseHistory::with(['patient', 'recorder'])
@@ -55,8 +43,6 @@ class ExerciseHistoryController extends Controller
     // Menampilkan halaman tambah riwayat latihan
     public function create()
     {
-        $this->authorizeAdmin();
-
         $patients = Patient::orderBy('name')->get();
 
         return view('exercise_histories.create', compact('patients'));
@@ -65,8 +51,6 @@ class ExerciseHistoryController extends Controller
     // Menyimpan riwayat latihan baru
     public function store(Request $request)
     {
-        $this->authorizeAdmin();
-
         $validated = $this->validateHistory($request);
         $validated['recorded_by'] = Auth::id();
 
@@ -80,8 +64,6 @@ class ExerciseHistoryController extends Controller
     // Menampilkan detail riwayat latihan
     public function show(ExerciseHistory $exerciseHistory)
     {
-        $this->authorizeAdmin();
-
         $exerciseHistory->load(['patient', 'recorder']);
 
         return view('exercise_histories.show', compact('exerciseHistory'));
@@ -90,8 +72,6 @@ class ExerciseHistoryController extends Controller
     // Menampilkan halaman edit riwayat latihan
     public function edit(ExerciseHistory $exerciseHistory)
     {
-        $this->authorizeAdmin();
-
         $patients = Patient::orderBy('name')->get();
 
         return view('exercise_histories.edit', compact('exerciseHistory', 'patients'));
@@ -100,9 +80,7 @@ class ExerciseHistoryController extends Controller
     // Memperbarui riwayat latihan
     public function update(Request $request, ExerciseHistory $exerciseHistory)
     {
-        $this->authorizeAdmin();
-
-        $validated = $this->validateHistory($request);
+        $validated = $this->validateHistory($request, $exerciseHistory);
 
         $exerciseHistory->update($validated);
 
@@ -114,8 +92,6 @@ class ExerciseHistoryController extends Controller
     // Menghapus riwayat latihan
     public function destroy(ExerciseHistory $exerciseHistory)
     {
-        $this->authorizeAdmin();
-
         $exerciseHistory->delete();
 
         return redirect()
@@ -124,7 +100,7 @@ class ExerciseHistoryController extends Controller
     }
 
     // Aturan validasi data riwayat latihan
-    private function validateHistory(Request $request): array
+    private function validateHistory(Request $request, ?ExerciseHistory $current = null): array
     {
         return $request->validate([
             'patient_id' => [
@@ -135,7 +111,12 @@ class ExerciseHistoryController extends Controller
             'exercise_name' => [
                 'required',
                 'string',
-                'max:255',
+                // Hanya jenis latihan dari daftar. Saat edit, nama lama data
+                // yang sudah tersimpan tetap diterima agar data lama bisa diedit.
+                Rule::in(array_filter(array_merge(
+                    ExerciseHistory::EXERCISE_TYPES,
+                    [$current?->exercise_name]
+                ))),
             ],
             'intensity' => [
                 'required',

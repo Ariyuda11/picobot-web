@@ -88,26 +88,23 @@
                         Jenis Latihan <span class="required">*</span>
                     </label>
 
-                    <input
-                        type="text"
+                    @php
+                        $selectedExercise = old('exercise_name');
+                    @endphp
+
+                    <select
                         id="exercise_name"
                         name="exercise_name"
                         class="form-control @error('exercise_name') is-invalid @enderror"
-                        value="{{ old('exercise_name') }}"
-                        list="exerciseSuggestions"
-                        placeholder="Contoh: Latihan Rentang Gerak Sendi"
-                        maxlength="255"
                         required
                     >
-
-                    <datalist id="exerciseSuggestions">
-                        <option value="Latihan Rentang Gerak Sendi"></option>
-                        <option value="Latihan Kekuatan Otot"></option>
-                        <option value="Latihan Keseimbangan"></option>
-                        <option value="Latihan Berjalan"></option>
-                        <option value="Latihan Koordinasi Tangan"></option>
-                        <option value="Latihan Motorik Halus"></option>
-                    </datalist>
+                        <option value="">-- Pilih Jenis Latihan --</option>
+                        @foreach(\App\Models\ExerciseHistory::EXERCISE_TYPES as $exerciseType)
+                            <option value="{{ $exerciseType }}" {{ $selectedExercise === $exerciseType ? 'selected' : '' }}>
+                                {{ $exerciseType }}
+                            </option>
+                        @endforeach
+                    </select>
 
                     @error('exercise_name')
                         <span class="error-message">{{ $message }}</span>

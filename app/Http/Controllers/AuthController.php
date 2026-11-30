@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
@@ -19,7 +20,7 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $credentials = $request->validate([
-            'role' => ['required', 'in:admin,pasien'],
+            'role' => ['required', Rule::in(User::roles())],
             'username' => ['required', 'string'],
             'password' => ['required', 'string'],
         ]);
@@ -31,6 +32,15 @@ class AuthController extends Controller
         ];
 
         if (Auth::attempt($loginData)) {
+
+            // Akun yang dinonaktifkan admin tidak boleh masuk
+            if (! Auth::user()->is_active) {
+                Auth::logout();
+
+                return back()->withErrors([
+                    'username' => 'Akun Anda telah dinonaktifkan. Silakan hubungi admin.',
+                ])->onlyInput('username', 'role');
+            }
 
             // Memperbarui session setelah login berhasil
             $request->session()->regenerate();
@@ -76,12 +86,12 @@ class AuthController extends Controller
             'username' => $validated['username'],
             'email' => $validated['email'],
             'password' => $validated['password'],
-            'role' => 'pasien',
+            'role' => User::ROLE_PASIEN,
         ]);
 
         return redirect()
             ->route('login')
-            ->withInput(['username' => $validated['username'], 'role' => 'pasien'])
+            ->withInput(['username' => $validated['username'], 'role' => User::ROLE_PASIEN])
             ->with('success', 'Akun berhasil dibuat. Silakan masuk. Admin akan menghubungkan akun Anda dengan data pasien.');
     }
 

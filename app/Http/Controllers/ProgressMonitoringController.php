@@ -14,36 +14,9 @@ class ProgressMonitoringController extends Controller
     {
     }
 
-    // Memastikan hanya Admin yang dapat memantau progres seluruh pasien
-    private function authorizeAdmin(): void
-    {
-        abort_unless(
-            Auth::check() && Auth::user()->role === 'admin',
-            403,
-            'Anda tidak memiliki akses untuk memantau progres seluruh pasien.'
-        );
-    }
-
-    // Memastikan hanya akun pasien yang dapat mengakses progres miliknya
-    private function authorizePatient(): void
-    {
-        abort_unless(
-            Auth::check() && Auth::user()->role === 'pasien',
-            403,
-            'Menu ini hanya dapat diakses oleh pasien.'
-        );
-    }
-
     // Menampilkan daftar pasien beserta ringkasan progres 30 hari terakhir (Admin)
     public function index(Request $request)
     {
-        // Pasien diarahkan ke halaman progres miliknya sendiri
-        if (Auth::user()->role === 'pasien') {
-            return redirect()->route('progress.mine');
-        }
-
-        $this->authorizeAdmin();
-
         $search = trim((string) $request->input('search'));
 
         $patients = Patient::query()
@@ -82,8 +55,6 @@ class ProgressMonitoringController extends Controller
     // Menampilkan detail progres rehabilitasi satu pasien (Admin)
     public function show(Request $request, Patient $patient)
     {
-        $this->authorizeAdmin();
-
         $period = RehabProgressService::parsePeriod($request->input('period'));
         $summary = $this->progress->forPatient($patient, $period);
         $isOwnProgress = false;
@@ -94,8 +65,6 @@ class ProgressMonitoringController extends Controller
     // Menampilkan progres rehabilitasi milik pasien yang sedang login
     public function mine(Request $request)
     {
-        $this->authorizePatient();
-
         $patient = Auth::user()->patient;
         $period = RehabProgressService::parsePeriod($request->input('period'));
         $summary = $patient ? $this->progress->forPatient($patient, $period) : null;

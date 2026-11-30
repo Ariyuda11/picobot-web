@@ -52,7 +52,7 @@ class DatabaseSeeder extends Seeder
         if ($patient->exerciseHistories()->doesntExist()) {
             $samples = [
                 [
-                    'exercise_name' => 'Latihan Rentang Gerak Sendi',
+                    'exercise_name' => 'Latihan Bergerak Otomatis',
                     'intensity' => 'Ringan',
                     'duration_minutes' => 20,
                     'repetitions' => 10,
@@ -61,7 +61,7 @@ class DatabaseSeeder extends Seeder
                     'performed_at' => now()->subDays(3)->setTime(9, 0),
                 ],
                 [
-                    'exercise_name' => 'Latihan Keseimbangan',
+                    'exercise_name' => 'Latihan Bergerak Otomatis',
                     'intensity' => 'Sedang',
                     'duration_minutes' => 30,
                     'repetitions' => 8,
@@ -70,7 +70,7 @@ class DatabaseSeeder extends Seeder
                     'performed_at' => now()->subDays(2)->setTime(10, 30),
                 ],
                 [
-                    'exercise_name' => 'Latihan Berjalan',
+                    'exercise_name' => 'Latihan Bergerak Berjalan',
                     'intensity' => 'Sedang',
                     'duration_minutes' => 25,
                     'repetitions' => 6,

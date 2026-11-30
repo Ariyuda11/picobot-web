@@ -69,14 +69,14 @@ class ProgressMonitoringTest extends TestCase
         }
     }
 
-    public function test_pasien_diarahkan_ke_progres_miliknya(): void
+    public function test_pasien_hanya_dapat_membuka_progres_miliknya(): void
     {
         $user = $this->makeUser('pasien', 'pasien');
         $this->makePatientWithHistories($user);
 
         $this->actingAs($user)
             ->get(route('progress.index'))
-            ->assertRedirect(route('progress.mine'));
+            ->assertForbidden();
 
         $this->actingAs($user)
             ->get(route('progress.mine'))
